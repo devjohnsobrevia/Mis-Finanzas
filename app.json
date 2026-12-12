@@ -1,17 +1,19 @@
 {
   "expo": {
-    "name": "_tmp_expo",
-    "slug": "_tmp_expo",
+    "name": "Saldo",
+    "slug": "appgastos",
+    "scheme": "appgastos",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "light",
+    "userInterfaceStyle": "dark",
+    "backgroundColor": "#111318",
     "ios": {
       "supportsTablet": true
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
+        "backgroundColor": "#111318",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
@@ -19,6 +21,10 @@
       "predictiveBackGestureEnabled": false
     },
     "web": {
+      "bundler": "metro",
+      "name": "Saldo — Finanzas Personales",
+      "themeColor": "#111318",
+      "backgroundColor": "#111318",
       "favicon": "./assets/favicon.png"
     }
   }

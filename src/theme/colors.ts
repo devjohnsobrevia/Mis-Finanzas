@@ -1,0 +1,25 @@
+export const MAX_CONTENT_WIDTH = 460;
+
+export const COLORS = {
+  background: '#111318',
+  surfaceLowest: '#0C0E13',
+  surface: '#1A1C21',
+  surfaceContainer: '#1E2025',
+  surfaceHigh: '#282A2F',
+  surfaceHighest: '#33353A',
+  primary: '#6DFFBA',
+  primaryContainer: '#00E599',
+  onPrimaryContainer: '#002112',
+  income: '#00E599',
+  expense: '#F87171',
+  secondary: '#7BD0FF',
+  loan: '#FFBC68',
+  loanText: '#FFE0BE',
+  error: '#FFB3B0',
+  errorContainer: '#881D24',
+  text: '#E2E2E9',
+  textSecondary: '#BACBBE',
+  textMuted: '#849589',
+  border: '#2E3036',
+  white: '#FFFFFF',
+};
