@@ -11,6 +11,8 @@
  */
 
 var SPREADSHEET_ID = '1mv_peA2u9DMhL-kOqpOcCMeuzNQbSS9lpz64HVLW6h0';
+// Limite maximo de cuentas permitidas (0 = sin limite)
+var MAX_USERS = 1;
 
 var SHEETS_SCHEMA = {
   Usuarios: ['id', 'nombre', 'email', 'password_hash', 'salt', 'moneda', 'creado_en'],
@@ -139,6 +141,10 @@ function handleRegister_(payload) {
   ensureSchema_(ss);
   var sheet = ss.getSheetByName('Usuarios');
   var rows = readObjects_(sheet);
+
+  if (MAX_USERS > 0 && rows.length >= MAX_USERS) {
+    throw new Error('Se alcanzo el limite maximo de usuarios permitidos.');
+  }
 
   for (var i = 0; i < rows.length; i++) {
     if (normalizeEmail_(rows[i].email) === email) {
