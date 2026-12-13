@@ -2,8 +2,6 @@ export type MovementType = 'ingreso' | 'egreso';
 
 export type LoanStatus = 'activo' | 'pagado';
 
-export type BackendMode = 'sheets' | 'local';
-
 export interface User {
   id: string;
   nombre: string;
@@ -69,14 +67,6 @@ export interface DashboardData {
 export interface AuthResponse {
   token: string;
   user: User;
-}
-
-export interface HealthResponse {
-  ok: boolean;
-  spreadsheetName?: string;
-  spreadsheetId?: string;
-  tabs?: string[];
-  error?: string;
 }
 
 export interface CreateMovementInput {

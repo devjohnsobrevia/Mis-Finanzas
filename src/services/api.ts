@@ -1,10 +1,8 @@
 import {
   AuthResponse,
-  BackendMode,
   CreateLoanInput,
   CreateMovementInput,
   DashboardData,
-  HealthResponse,
   Loan,
   LoanPayment,
   Movement,
@@ -57,9 +55,7 @@ async function postToSheets<T extends ApiEnvelope>(
     try {
       data = JSON.parse(text) as T;
     } catch {
-      throw new Error(
-        'Respuesta inválida de Google Apps Script. Verifica que la Web App esté desplegada con acceso "Cualquier persona".'
-      );
+      throw new Error('No se pudo procesar la respuesta del servidor. Intenta nuevamente.');
     }
 
     if (!response.ok || !data.ok) {
@@ -69,7 +65,7 @@ async function postToSheets<T extends ApiEnvelope>(
     return data;
   } catch (err) {
     if (err instanceof Error && err.name === 'AbortError') {
-      throw new Error('Tiempo de espera agotado al conectar con Google Sheets.');
+      throw new Error('Tiempo de espera agotado al conectar con el servidor.');
     }
     throw err;
   } finally {
@@ -77,20 +73,12 @@ async function postToSheets<T extends ApiEnvelope>(
   }
 }
 
-export async function resolveBackendMode(): Promise<{ mode: BackendMode; apiUrl: string }> {
+async function resolveApiUrl(): Promise<string> {
   const apiUrl = await getSheetsApiUrl();
   if (apiUrl && isValidAppsScriptUrl(apiUrl)) {
-    return { mode: 'sheets', apiUrl };
+    return apiUrl;
   }
-  return { mode: 'local', apiUrl: '' };
-}
-
-export async function testSheetsConnection(url: string): Promise<HealthResponse> {
-  const trimmed = url.trim();
-  if (!isValidAppsScriptUrl(trimmed)) {
-    throw new Error('La URL debe empezar con https://script.google.com/.../exec');
-  }
-  return postToSheets<HealthResponse & ApiEnvelope>(trimmed, 'health', null);
+  return '';
 }
 
 export async function registerUser(payload: {
@@ -99,8 +87,8 @@ export async function registerUser(payload: {
   password: string;
   moneda: string;
 }): Promise<AuthResponse> {
-  const { mode, apiUrl } = await resolveBackendMode();
-  if (mode === 'sheets') {
+  const apiUrl = await resolveApiUrl();
+  if (apiUrl) {
     const res = await postToSheets<AuthResponse & ApiEnvelope>(apiUrl, 'register', null, payload);
     return { token: res.token, user: res.user };
   }
@@ -111,8 +99,8 @@ export async function loginUser(payload: {
   email: string;
   password: string;
 }): Promise<AuthResponse> {
-  const { mode, apiUrl } = await resolveBackendMode();
-  if (mode === 'sheets') {
+  const apiUrl = await resolveApiUrl();
+  if (apiUrl) {
     const res = await postToSheets<AuthResponse & ApiEnvelope>(apiUrl, 'login', null, payload);
     return { token: res.token, user: res.user };
   }
@@ -120,8 +108,8 @@ export async function loginUser(payload: {
 }
 
 export async function fetchDashboard(token: string): Promise<DashboardData> {
-  const { mode, apiUrl } = await resolveBackendMode();
-  if (mode === 'sheets') {
+  const apiUrl = await resolveApiUrl();
+  if (apiUrl) {
     const res = await postToSheets<DashboardData & ApiEnvelope>(apiUrl, 'getDashboard', token);
     return {
       user: res.user,
@@ -138,8 +126,8 @@ export async function createMovement(
   token: string,
   input: CreateMovementInput
 ): Promise<Movement> {
-  const { mode, apiUrl } = await resolveBackendMode();
-  if (mode === 'sheets') {
+  const apiUrl = await resolveApiUrl();
+  if (apiUrl) {
     const res = await postToSheets<{ movimiento: Movement } & ApiEnvelope>(
       apiUrl,
       'createMovement',
@@ -152,8 +140,8 @@ export async function createMovement(
 }
 
 export async function deleteMovement(token: string, id: string): Promise<void> {
-  const { mode, apiUrl } = await resolveBackendMode();
-  if (mode === 'sheets') {
+  const apiUrl = await resolveApiUrl();
+  if (apiUrl) {
     await postToSheets<ApiEnvelope>(apiUrl, 'deleteMovement', token, { id });
     return;
   }
@@ -161,8 +149,8 @@ export async function deleteMovement(token: string, id: string): Promise<void> {
 }
 
 export async function createLoan(token: string, input: CreateLoanInput): Promise<Loan> {
-  const { mode, apiUrl } = await resolveBackendMode();
-  if (mode === 'sheets') {
+  const apiUrl = await resolveApiUrl();
+  if (apiUrl) {
     const res = await postToSheets<{ prestamo: Loan } & ApiEnvelope>(
       apiUrl,
       'createLoan',
@@ -178,8 +166,8 @@ export async function payLoan(
   token: string,
   input: PayLoanInput
 ): Promise<{ pago: LoanPayment; prestamo: Loan; movimiento: Movement | null }> {
-  const { mode, apiUrl } = await resolveBackendMode();
-  if (mode === 'sheets') {
+  const apiUrl = await resolveApiUrl();
+  if (apiUrl) {
     const res = await postToSheets<
       { pago: LoanPayment; prestamo: Loan; movimiento: Movement | null } & ApiEnvelope
     >(apiUrl, 'payLoan', token, input);
@@ -193,8 +181,8 @@ export async function payLoan(
 }
 
 export async function deleteLoan(token: string, id: string): Promise<void> {
-  const { mode, apiUrl } = await resolveBackendMode();
-  if (mode === 'sheets') {
+  const apiUrl = await resolveApiUrl();
+  if (apiUrl) {
     await postToSheets<ApiEnvelope>(apiUrl, 'deleteLoan', token, { id });
     return;
   }

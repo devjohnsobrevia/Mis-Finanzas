@@ -11,72 +11,29 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFinance } from '../context/FinanceContext';
-import { testSheetsConnection } from '../services/api';
 import { COLORS, MAX_CONTENT_WIDTH } from '../theme/colors';
 import { getUserInitials } from '../utils/calculations';
 
 export function SettingsScreen() {
   const {
     user,
-    backendMode,
-    sheetsApiUrl,
-    spreadsheetId,
     monthlyBudget,
     syncing,
     refreshDashboard,
-    updateSheetsApiUrl,
     updateMonthlyBudget,
     logout,
   } = useFinance();
 
-  const [urlInput, setUrlInput] = useState(sheetsApiUrl);
   const [budgetInput, setBudgetInput] = useState(
     monthlyBudget > 0 ? String(monthlyBudget) : ''
   );
   const [budgetMsg, setBudgetMsg] = useState('');
-
-  const [testing, setTesting] = useState(false);
-  const [saving, setSaving] = useState(false);
-  const [statusMsg, setStatusMsg] = useState('');
-  const [statusError, setStatusError] = useState(false);
 
   const handleSaveBudget = async () => {
     const parsed = Number(budgetInput.replace(/,/g, '.'));
     const clean = Number.isFinite(parsed) && parsed >= 0 ? parsed : 0;
     await updateMonthlyBudget(clean);
     setBudgetMsg('Presupuesto mensual actualizado.');
-  };
-
-  const handleTest = async () => {
-    setTesting(true);
-    setStatusMsg('');
-    setStatusError(false);
-    try {
-      const res = await testSheetsConnection(urlInput);
-      setStatusMsg(
-        `Conexión exitosa con "${res.spreadsheetName || 'Google Sheet'}" (${(res.tabs || []).join(', ')}).`
-      );
-    } catch (err) {
-      setStatusError(true);
-      setStatusMsg(err instanceof Error ? err.message : 'Error al probar conexión.');
-    } finally {
-      setTesting(false);
-    }
-  };
-
-  const handleSave = async () => {
-    setSaving(true);
-    setStatusMsg('');
-    setStatusError(false);
-    try {
-      await updateSheetsApiUrl(urlInput.trim());
-      setStatusMsg('Configuración guardada. Inicia sesión en el modo seleccionado.');
-    } catch (err) {
-      setStatusError(true);
-      setStatusMsg(err instanceof Error ? err.message : 'No se pudo guardar.');
-    } finally {
-      setSaving(false);
-    }
   };
 
   return (
@@ -110,7 +67,7 @@ export function SettingsScreen() {
                 ) : (
                   <Ionicons name="refresh-outline" size={18} color={COLORS.primary} />
                 )}
-                <Text style={styles.syncBtnText}>Sincronizar ahora</Text>
+                <Text style={styles.syncBtnText}>Actualizar datos</Text>
               </Pressable>
 
               <Pressable style={styles.logoutBtn} onPress={logout}>
@@ -123,7 +80,7 @@ export function SettingsScreen() {
           <View style={styles.card}>
             <Text style={styles.cardTitle}>Presupuesto mensual</Text>
             <Text style={styles.helperText}>
-              Meta máxima de egresos para el indicador de la pantalla Resumen ({user?.moneda || 'CLP'}).
+              Meta máxima de egresos para los indicadores de consumo en tu Resumen ({user?.moneda || 'CLP'}).
             </Text>
             <View style={styles.budgetRow}>
               <TextInput
@@ -142,71 +99,12 @@ export function SettingsScreen() {
           </View>
 
           <View style={styles.card}>
-            <Text style={styles.cardTitle}>Backend en Google Sheets</Text>
-            <Text style={styles.modeTag}>
-              Modo actual: {backendMode === 'sheets' ? 'Google Sheets (Nube)' : 'Local (Offline)'}
-            </Text>
-
-            <Text style={styles.label}>ID del Google Sheet</Text>
-            <View style={styles.readOnlyBox}>
-              <Text selectable style={styles.readOnlyText}>
-                {spreadsheetId}
-              </Text>
+            <View style={styles.securityHeader}>
+              <Ionicons name="shield-checkmark-outline" size={20} color={COLORS.primary} />
+              <Text style={styles.cardTitleInline}>Privacidad y seguridad</Text>
             </View>
-
-            <Text style={styles.label}>URL de Google Apps Script (/exec)</Text>
-            <TextInput
-              style={styles.input}
-              value={urlInput}
-              onChangeText={setUrlInput}
-              placeholder="https://script.google.com/macros/s/.../exec"
-              placeholderTextColor={COLORS.textMuted}
-              autoCapitalize="none"
-              autoCorrect={false}
-            />
-
-            {statusMsg ? (
-              <Text
-                style={[
-                  styles.statusText,
-                  { color: statusError ? COLORS.expense : COLORS.primary },
-                ]}
-              >
-                {statusMsg}
-              </Text>
-            ) : null}
-
-            <View style={styles.btnRow}>
-              <Pressable
-                style={[styles.secondaryBtn, testing && styles.disabledBtn]}
-                onPress={handleTest}
-                disabled={testing}
-              >
-                <Text style={styles.secondaryBtnText}>Probar conexión</Text>
-              </Pressable>
-              <Pressable
-                style={[styles.primaryBtn, saving && styles.disabledBtn]}
-                onPress={handleSave}
-                disabled={saving}
-              >
-                <Text style={styles.primaryBtnText}>Guardar URL</Text>
-              </Pressable>
-            </View>
-          </View>
-
-          <View style={styles.card}>
-            <Text style={styles.cardTitle}>Cómo activar Google Sheets en 4 pasos</Text>
-            <Text style={styles.stepText}>
-              1. Abre tu hoja de Google Sheets y entra a Extensiones → Apps Script.
-            </Text>
-            <Text style={styles.stepText}>
-              2. Copia el contenido de backend/Code.gs y pégalo reemplazando el código actual.
-            </Text>
-            <Text style={styles.stepText}>
-              3. Pulsa Implementar → Nueva implementación → Aplicación web (Ejecutar como: Yo; Quién tiene acceso: Cualquier persona).
-            </Text>
-            <Text style={styles.stepText}>
-              4. Copia la URL /exec generada, pégala arriba, pulsa "Probar conexión" y luego "Guardar URL".
+            <Text style={styles.securityText}>
+              Tu sesión y tus movimientos financieros están protegidos con credenciales cifradas. Puedes cerrar sesión en cualquier momento desde esta pantalla.
             </Text>
           </View>
         </View>
@@ -322,6 +220,11 @@ const styles = StyleSheet.create({
     color: COLORS.text,
     marginBottom: 6,
   },
+  cardTitleInline: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: COLORS.text,
+  },
   helperText: {
     fontSize: 12,
     color: COLORS.textSecondary,
@@ -344,30 +247,6 @@ const styles = StyleSheet.create({
     color: COLORS.primary,
     marginTop: 8,
   },
-  modeTag: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: COLORS.secondary,
-    marginBottom: 10,
-  },
-  label: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: COLORS.textSecondary,
-    marginBottom: 6,
-    marginTop: 8,
-  },
-  readOnlyBox: {
-    backgroundColor: COLORS.surfaceContainer,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    borderRadius: 10,
-    padding: 10,
-  },
-  readOnlyText: {
-    fontSize: 12,
-    color: COLORS.text,
-  },
   input: {
     borderWidth: 1,
     borderColor: COLORS.border,
@@ -378,37 +257,6 @@ const styles = StyleSheet.create({
     color: COLORS.text,
     backgroundColor: COLORS.surfaceContainer,
   },
-  statusText: {
-    fontSize: 13,
-    fontWeight: '600',
-    marginTop: 10,
-  },
-  btnRow: {
-    flexDirection: 'row',
-    gap: 10,
-    marginTop: 14,
-  },
-  secondaryBtn: {
-    flex: 1,
-    backgroundColor: COLORS.surfaceHigh,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    paddingVertical: 12,
-    borderRadius: 12,
-    alignItems: 'center',
-  },
-  secondaryBtnText: {
-    color: COLORS.text,
-    fontSize: 13,
-    fontWeight: '700',
-  },
-  primaryBtn: {
-    flex: 1,
-    backgroundColor: COLORS.primaryContainer,
-    paddingVertical: 12,
-    borderRadius: 12,
-    alignItems: 'center',
-  },
   primaryBtnText: {
     color: COLORS.onPrimaryContainer,
     fontSize: 13,
@@ -417,10 +265,15 @@ const styles = StyleSheet.create({
   disabledBtn: {
     opacity: 0.65,
   },
-  stepText: {
+  securityHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginBottom: 8,
+  },
+  securityText: {
     fontSize: 13,
     color: COLORS.textSecondary,
     lineHeight: 19,
-    marginTop: 6,
   },
 });

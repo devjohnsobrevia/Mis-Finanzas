@@ -160,6 +160,112 @@ export function computeCategoryBreakdown(
     .sort((a, b) => b.total - a.total);
 }
 
+export interface ExpenseCategoryConsumption {
+  categoria: string;
+  total: number;
+  porcentaje: number;
+  cantidad: number;
+}
+
+export interface ExpenseConsumptionReport {
+  totalGastos: number;
+  porcentajeSobreIngresos: number | null;
+  cantidadGastos: number;
+  categorias: ExpenseCategoryConsumption[];
+}
+
+export function computeExpenseConsumption(
+  movimientos: Movement[],
+  totalIngresos: number
+): ExpenseConsumptionReport {
+  const grouped = new Map<string, { total: number; cantidad: number }>();
+  let totalGastos = 0;
+  let cantidadGastos = 0;
+
+  for (const mov of movimientos) {
+    if (mov.tipo !== 'egreso') continue;
+    const amount = Number(mov.monto || 0);
+    if (amount <= 0) continue;
+    const cat = mov.categoria || 'Otros gastos';
+    const current = grouped.get(cat) || { total: 0, cantidad: 0 };
+    grouped.set(cat, {
+      total: round2(current.total + amount),
+      cantidad: current.cantidad + 1,
+    });
+    totalGastos += amount;
+    cantidadGastos += 1;
+  }
+
+  const roundedTotal = round2(totalGastos);
+  const porcentajeSobreIngresos =
+    totalIngresos > 0 ? round2((roundedTotal / totalIngresos) * 100) : null;
+
+  if (roundedTotal <= 0) {
+    return {
+      totalGastos: 0,
+      porcentajeSobreIngresos,
+      cantidadGastos: 0,
+      categorias: [],
+    };
+  }
+
+  const categorias = Array.from(grouped.entries())
+    .map(([categoria, stats]) => ({
+      categoria,
+      total: stats.total,
+      porcentaje: round2((stats.total / roundedTotal) * 100),
+      cantidad: stats.cantidad,
+    }))
+    .sort((a, b) => b.total - a.total);
+
+  return {
+    totalGastos: roundedTotal,
+    porcentajeSobreIngresos,
+    cantidadGastos,
+    categorias,
+  };
+}
+
+export interface ExpenseCurvePoint {
+  label: string;
+  gastoTramo: number;
+  acumulado: number;
+}
+
+export function computeCumulativeExpenseCurve(
+  movimientos: Movement[]
+): ExpenseCurvePoint[] {
+  const buckets = [
+    { label: '1-5', gastoTramo: 0 },
+    { label: '6-10', gastoTramo: 0 },
+    { label: '11-15', gastoTramo: 0 },
+    { label: '16-20', gastoTramo: 0 },
+    { label: '21-25', gastoTramo: 0 },
+    { label: '26-31', gastoTramo: 0 },
+  ];
+
+  for (const mov of movimientos) {
+    if (mov.tipo !== 'egreso') continue;
+    const day = Number(String(mov.fecha || '').slice(8, 10));
+    if (!Number.isFinite(day) || day < 1) continue;
+    const amount = Number(mov.monto || 0);
+    if (amount <= 0) continue;
+
+    const idx = Math.min(5, Math.floor((day - 1) / 5));
+    buckets[idx].gastoTramo = round2(buckets[idx].gastoTramo + amount);
+  }
+
+  let running = 0;
+  return buckets.map((bucket) => {
+    running = round2(running + bucket.gastoTramo);
+    return {
+      label: bucket.label,
+      gastoTramo: bucket.gastoTramo,
+      acumulado: running,
+    };
+  });
+}
+
 export function applyLoanPaymentCalculation(
   loan: Loan,
   monto: number

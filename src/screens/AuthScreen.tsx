@@ -3,7 +3,6 @@ import React, { useState } from 'react';
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
-  Modal,
   Platform,
   Pressable,
   ScrollView,
@@ -14,19 +13,11 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFinance } from '../context/FinanceContext';
-import { testSheetsConnection } from '../services/api';
 import { COLORS, MAX_CONTENT_WIDTH } from '../theme/colors';
 import { CURRENCIES } from '../types/finance';
 
 export function AuthScreen() {
-  const {
-    login,
-    register,
-    backendMode,
-    sheetsApiUrl,
-    spreadsheetId,
-    updateSheetsApiUrl,
-  } = useFinance();
+  const { login, register } = useFinance();
 
   const [tab, setTab] = useState<'login' | 'register'>('login');
   const [nombre, setNombre] = useState('');
@@ -36,24 +27,9 @@ export function AuthScreen() {
   const [moneda, setMoneda] = useState('CLP');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
-  const [infoNotice, setInfoNotice] = useState('');
-
-  const [configVisible, setConfigVisible] = useState(false);
-  const [urlDraft, setUrlDraft] = useState(sheetsApiUrl);
-  const [testing, setTesting] = useState(false);
-  const [configMessage, setConfigMessage] = useState('');
-  const [configIsError, setConfigIsError] = useState(false);
-
-  const openConfigModal = () => {
-    setUrlDraft(sheetsApiUrl);
-    setConfigMessage('');
-    setConfigIsError(false);
-    setConfigVisible(true);
-  };
 
   const handleAuth = async () => {
     setError('');
-    setInfoNotice('');
     setSubmitting(true);
     try {
       if (tab === 'login') {
@@ -68,46 +44,6 @@ export function AuthScreen() {
     }
   };
 
-  const handleUseLocalMode = async () => {
-    setError('');
-    if (backendMode === 'sheets') {
-      await updateSheetsApiUrl('');
-    }
-    setInfoNotice('Modo Local activo: tus datos se guardarán en este dispositivo.');
-  };
-
-  const handleTestConnection = async () => {
-    setTesting(true);
-    setConfigMessage('');
-    setConfigIsError(false);
-    try {
-      const res = await testSheetsConnection(urlDraft);
-      setConfigMessage(
-        `Conectado a "${res.spreadsheetName || 'Google Sheet'}" (${(res.tabs || []).length} pestañas).`
-      );
-    } catch (err) {
-      setConfigIsError(true);
-      setConfigMessage(err instanceof Error ? err.message : 'No se pudo conectar.');
-    } finally {
-      setTesting(false);
-    }
-  };
-
-  const handleSaveBackendUrl = async () => {
-    setTesting(true);
-    setConfigMessage('');
-    setConfigIsError(false);
-    try {
-      await updateSheetsApiUrl(urlDraft.trim());
-      setConfigVisible(false);
-    } catch (err) {
-      setConfigIsError(true);
-      setConfigMessage(err instanceof Error ? err.message : 'No se pudo guardar la URL.');
-    } finally {
-      setTesting(false);
-    }
-  };
-
   return (
     <SafeAreaView style={styles.safeArea}>
       <KeyboardAvoidingView
@@ -119,7 +55,7 @@ export function AuthScreen() {
           keyboardShouldPersistTaps="handled"
         >
           <View style={styles.shell}>
-            {/* Header Stitch: Logo + Saldo + Pill */}
+            {/* Header Stitch: Logo + Saldo + Edición 2026 */}
             <View style={styles.header}>
               <View style={styles.brandRow}>
                 <View style={styles.logoBox}>
@@ -131,11 +67,9 @@ export function AuthScreen() {
                 </View>
               </View>
 
-              <Pressable style={styles.editionPill} onPress={openConfigModal}>
-                <Text style={styles.editionPillText}>
-                  {backendMode === 'sheets' ? 'Google Sheets' : 'Modo local · 2026'}
-                </Text>
-              </Pressable>
+              <View style={styles.editionPill}>
+                <Text style={styles.editionPillText}>Edición 2026</Text>
+              </View>
             </View>
 
             {/* Hero Copy */}
@@ -146,7 +80,7 @@ export function AuthScreen() {
               <Text style={styles.heroSub}>
                 {tab === 'login'
                   ? 'Ingresa para revisar tus ingresos, egresos, saldo disponible y préstamos.'
-                  : 'Regístrate para controlar tus movimientos mensuales y cuotas en Google Sheets.'}
+                  : 'Regístrate para controlar tus ingresos, egresos, saldo y préstamos.'}
               </Text>
             </View>
 
@@ -265,13 +199,6 @@ export function AuthScreen() {
                 </View>
               ) : null}
 
-              {infoNotice ? (
-                <View style={styles.feedbackSuccess}>
-                  <Ionicons name="checkmark-circle" size={16} color={COLORS.primary} />
-                  <Text style={styles.feedbackSuccessText}>{infoNotice}</Text>
-                </View>
-              ) : null}
-
               <Pressable
                 style={[styles.primaryBtn, submitting && styles.disabledBtn]}
                 onPress={handleAuth}
@@ -285,24 +212,6 @@ export function AuthScreen() {
                   </Text>
                 )}
               </Pressable>
-
-              <View style={styles.dividerRow}>
-                <View style={styles.dividerLine} />
-                <Text style={styles.dividerText}>origen de datos</Text>
-                <View style={styles.dividerLine} />
-              </View>
-
-              <View style={styles.secondaryGrid}>
-                <Pressable style={styles.secondaryBtn} onPress={openConfigModal}>
-                  <Ionicons name="cloud-outline" size={17} color={COLORS.secondary} />
-                  <Text style={styles.secondaryBtnText}>Google Sheets</Text>
-                </Pressable>
-
-                <Pressable style={styles.secondaryBtn} onPress={handleUseLocalMode}>
-                  <Ionicons name="phone-portrait-outline" size={17} color={COLORS.primary} />
-                  <Text style={styles.secondaryBtnText}>Modo Local</Text>
-                </Pressable>
-              </View>
             </View>
 
             {/* Footer */}
@@ -315,7 +224,6 @@ export function AuthScreen() {
                   onPress={() => {
                     setTab(tab === 'login' ? 'register' : 'login');
                     setError('');
-                    setInfoNotice('');
                   }}
                 >
                   <Text style={styles.footerLink}>
@@ -324,84 +232,12 @@ export function AuthScreen() {
                 </Pressable>
               </View>
               <Text style={styles.footerCaption}>
-                Tus credenciales se protegen con hash SHA-256 y salt único.
+                Tus credenciales se protegen con cifrado seguro de extremo a extremo.
               </Text>
             </View>
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
-
-      <Modal
-        visible={configVisible}
-        transparent
-        animationType="slide"
-        onRequestClose={() => setConfigVisible(false)}
-      >
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalCard}>
-            <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Conectar Google Sheets</Text>
-              <Pressable style={styles.modalClose} onPress={() => setConfigVisible(false)}>
-                <Ionicons name="close" size={18} color={COLORS.text} />
-              </Pressable>
-            </View>
-
-            <Text style={styles.helperText}>
-              ID del Google Sheet: {spreadsheetId}
-            </Text>
-            <Text style={styles.helperText}>
-              Despliega backend/Code.gs como Aplicación Web en Apps Script y pega la URL /exec abajo (déjala vacía para usar Modo Local).
-            </Text>
-
-            <Text style={styles.label}>URL de Google Apps Script</Text>
-            <View style={[styles.inputWrap, { marginTop: 6 }]}>
-              <Ionicons
-                name="link-outline"
-                size={18}
-                color={COLORS.textSecondary}
-                style={styles.inputIcon}
-              />
-              <TextInput
-                style={styles.input}
-                value={urlDraft}
-                onChangeText={setUrlDraft}
-                placeholder="https://script.google.com/macros/s/.../exec"
-                placeholderTextColor={COLORS.textMuted}
-                autoCapitalize="none"
-                autoCorrect={false}
-              />
-            </View>
-
-            {configMessage ? (
-              <Text
-                style={[
-                  styles.statusMsg,
-                  { color: configIsError ? COLORS.expense : COLORS.primary },
-                ]}
-              >
-                {configMessage}
-              </Text>
-            ) : null}
-
-            <View style={styles.modalActions}>
-              <Pressable
-                style={[styles.secondaryBtn, styles.modalBtnFlex, testing && styles.disabledBtn]}
-                onPress={handleTestConnection}
-                disabled={testing}
-              >
-                <Text style={styles.secondaryBtnText}>Probar conexión</Text>
-              </Pressable>
-              <Pressable
-                style={[styles.saveBtn, testing && styles.disabledBtn]}
-                onPress={handleSaveBackendUrl}
-                disabled={testing}
-              >
-                <Text style={styles.primaryBtnText}>Guardar</Text>
-              </Pressable>
-            </View>
-          </View>
-        </View>
-      </Modal>
     </SafeAreaView>
   );
 }
@@ -417,22 +253,19 @@ const styles = StyleSheet.create({
   scrollContent: {
     flexGrow: 1,
     paddingHorizontal: 16,
-    paddingVertical: 20,
+    paddingVertical: 28,
     alignItems: 'center',
-    justifyContent: 'space-between',
+    justifyContent: 'center',
   },
   shell: {
     width: '100%',
     maxWidth: MAX_CONTENT_WIDTH,
-    flex: 1,
-    justifyContent: 'space-between',
-    gap: 22,
+    gap: 24,
   },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingTop: 4,
   },
   brandRow: {
     flexDirection: 'row',
@@ -577,23 +410,6 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '600',
   },
-  feedbackSuccess: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    backgroundColor: COLORS.surfaceHigh,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-  },
-  feedbackSuccessText: {
-    flex: 1,
-    color: COLORS.primary,
-    fontSize: 12,
-    fontWeight: '600',
-  },
   primaryBtn: {
     backgroundColor: COLORS.primaryContainer,
     borderRadius: 12,
@@ -608,42 +424,6 @@ const styles = StyleSheet.create({
     color: COLORS.onPrimaryContainer,
     fontSize: 14,
     fontWeight: '700',
-  },
-  dividerRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-  },
-  dividerLine: {
-    flex: 1,
-    height: 1,
-    backgroundColor: COLORS.border,
-  },
-  dividerText: {
-    fontSize: 11,
-    fontWeight: '500',
-    color: COLORS.textSecondary,
-  },
-  secondaryGrid: {
-    flexDirection: 'row',
-    gap: 10,
-  },
-  secondaryBtn: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    paddingVertical: 12,
-    borderRadius: 12,
-    backgroundColor: COLORS.surfaceHigh,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-  },
-  secondaryBtnText: {
-    color: COLORS.text,
-    fontSize: 13,
-    fontWeight: '600',
   },
   footer: {
     alignItems: 'center',
@@ -668,68 +448,5 @@ const styles = StyleSheet.create({
     fontSize: 11,
     color: COLORS.textMuted,
     textAlign: 'center',
-  },
-  modalOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(17, 19, 24, 0.82)',
-    justifyContent: 'flex-end',
-    alignItems: 'center',
-  },
-  modalCard: {
-    width: '100%',
-    maxWidth: MAX_CONTENT_WIDTH,
-    backgroundColor: COLORS.surfaceContainer,
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    borderWidth: 1,
-    borderBottomWidth: 0,
-    borderColor: COLORS.border,
-    padding: 20,
-  },
-  modalHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 12,
-  },
-  modalTitle: {
-    fontSize: 18,
-    fontWeight: '700',
-    color: COLORS.text,
-  },
-  modalClose: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    backgroundColor: COLORS.surfaceHigh,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  helperText: {
-    fontSize: 13,
-    color: COLORS.textSecondary,
-    marginBottom: 8,
-    lineHeight: 18,
-  },
-  statusMsg: {
-    fontSize: 13,
-    fontWeight: '600',
-    marginTop: 10,
-  },
-  modalActions: {
-    flexDirection: 'row',
-    gap: 10,
-    marginTop: 16,
-    marginBottom: 8,
-  },
-  modalBtnFlex: {
-    flex: 1,
-  },
-  saveBtn: {
-    flex: 1,
-    borderRadius: 12,
-    paddingVertical: 13,
-    alignItems: 'center',
-    backgroundColor: COLORS.primaryContainer,
   },
 });

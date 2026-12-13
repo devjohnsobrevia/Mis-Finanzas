@@ -12,6 +12,7 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { ExpenseConsumptionChart } from '../components/ExpenseConsumptionChart';
 import { MovementModal } from '../components/MovementModal';
 import { useFinance } from '../context/FinanceContext';
 import { COLORS, MAX_CONTENT_WIDTH } from '../theme/colors';
@@ -32,7 +33,6 @@ export function DashboardScreen() {
   const navigation = useNavigation<any>();
   const {
     user,
-    backendMode,
     monthlyBudget,
     summary,
     movimientos,
@@ -159,9 +159,7 @@ export function DashboardScreen() {
               </View>
               <View>
                 <Text style={styles.greeting}>Hola, {firstName}</Text>
-                <Text style={styles.subGreeting}>
-                  {backendMode === 'sheets' ? 'Google Sheets conectado' : 'Modo local activo'}
-                </Text>
+                <Text style={styles.subGreeting}>Cuenta personal</Text>
               </View>
             </View>
 
@@ -307,6 +305,14 @@ export function DashboardScreen() {
               </Text>
             </Pressable>
           </View>
+
+          {/* Expense Consumption Chart */}
+          <ExpenseConsumptionChart
+            movimientos={monthMovements}
+            totalIngresos={monthSummary.totalIngresos}
+            monthlyBudget={monthlyBudget}
+            moneda={moneda}
+          />
 
           {/* Monthly Budget Card */}
           <Pressable style={styles.card} onPress={openBudgetModal}>

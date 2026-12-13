@@ -8,18 +8,14 @@ import {
   loginUser,
   payLoan as apiPayLoan,
   registerUser,
-  resolveBackendMode,
 } from '../services/api';
 import {
   getMonthlyBudget,
   getSessionToken,
-  getSpreadsheetId,
   setMonthlyBudget as persistMonthlyBudget,
   setSessionToken,
-  setSheetsApiUrl as persistSheetsApiUrl,
 } from '../services/config';
 import {
-  BackendMode,
   CreateLoanInput,
   CreateMovementInput,
   DashboardSummary,
@@ -44,9 +40,6 @@ interface FinanceContextValue {
   token: string | null;
   loading: boolean;
   syncing: boolean;
-  backendMode: BackendMode;
-  sheetsApiUrl: string;
-  spreadsheetId: string;
   monthlyBudget: number;
   summary: DashboardSummary;
   movimientos: Movement[];
@@ -61,7 +54,6 @@ interface FinanceContextValue {
   addLoan: (input: CreateLoanInput) => Promise<void>;
   payLoan: (input: PayLoanInput) => Promise<void>;
   removeLoan: (id: string) => Promise<void>;
-  updateSheetsApiUrl: (url: string) => Promise<void>;
   updateMonthlyBudget: (amount: number) => Promise<void>;
 }
 
@@ -72,9 +64,6 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
   const [token, setToken] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [syncing, setSyncing] = useState(false);
-  const [backendMode, setBackendMode] = useState<BackendMode>('local');
-  const [sheetsApiUrl, setSheetsApiUrlState] = useState('');
-  const [spreadsheetId, setSpreadsheetId] = useState('');
   const [monthlyBudget, setMonthlyBudgetState] = useState(0);
   const [summary, setSummary] = useState<DashboardSummary>(EMPTY_SUMMARY);
   const [movimientos, setMovimientos] = useState<Movement[]>([]);
@@ -111,17 +100,12 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
     let active = true;
     (async () => {
       try {
-        const [{ mode, apiUrl }, savedToken, sheetId, savedBudget] = await Promise.all([
-          resolveBackendMode(),
+        const [savedToken, savedBudget] = await Promise.all([
           getSessionToken(),
-          getSpreadsheetId(),
           getMonthlyBudget(),
         ]);
         if (!active) return;
 
-        setBackendMode(mode);
-        setSheetsApiUrlState(apiUrl);
-        setSpreadsheetId(sheetId);
         setMonthlyBudgetState(savedBudget);
 
         if (savedToken) {
@@ -258,18 +242,6 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
     [token, applyDashboard]
   );
 
-  const updateSheetsApiUrl = useCallback(
-    async (url: string) => {
-      await persistSheetsApiUrl(url);
-      const { mode, apiUrl } = await resolveBackendMode();
-      setBackendMode(mode);
-      setSheetsApiUrlState(apiUrl);
-      await setSessionToken(null);
-      clearSessionState();
-    },
-    [clearSessionState]
-  );
-
   const updateMonthlyBudget = useCallback(async (amount: number) => {
     const clean = Number.isFinite(amount) && amount >= 0 ? amount : 0;
     await persistMonthlyBudget(clean);
@@ -283,9 +255,6 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
         token,
         loading,
         syncing,
-        backendMode,
-        sheetsApiUrl,
-        spreadsheetId,
         monthlyBudget,
         summary,
         movimientos,
@@ -300,7 +269,6 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
         addLoan,
         payLoan,
         removeLoan,
-        updateSheetsApiUrl,
         updateMonthlyBudget,
       }}
     >

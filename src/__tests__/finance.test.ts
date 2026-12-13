@@ -3,7 +3,9 @@ import test from 'node:test';
 import {
   applyLoanPaymentCalculation,
   computeCategoryBreakdown,
+  computeCumulativeExpenseCurve,
   computeDashboardSummary,
+  computeExpenseConsumption,
   computeSavingsRate,
   computeWeeklyFlow,
   filterMovementsByMonth,
@@ -256,4 +258,72 @@ test('monthly helpers filter by month, compute weekly flow, savings rate, labels
   assert.equal(formatMonthLabel(2026, 0), 'Ene 2026');
   assert.equal(getUserInitials('Sofía Mendoza'), 'SM');
   assert.equal(getUserInitials('John'), 'JO');
+});
+
+test('expense consumption and cumulative curve compute category shares and 6-bucket accumulation', () => {
+  const movimientos: Movement[] = [
+    {
+      id: 'm1',
+      usuario_id: 'u1',
+      tipo: 'ingreso',
+      categoria: 'Sueldo',
+      monto: 1000,
+      descripcion: '',
+      fecha: '2026-12-01',
+      prestamo_id: '',
+      creado_en: '',
+    },
+    {
+      id: 'm2',
+      usuario_id: 'u1',
+      tipo: 'egreso',
+      categoria: 'Vivienda',
+      monto: 300,
+      descripcion: '',
+      fecha: '2026-12-04',
+      prestamo_id: '',
+      creado_en: '',
+    },
+    {
+      id: 'm3',
+      usuario_id: 'u1',
+      tipo: 'egreso',
+      categoria: 'Alimentación',
+      monto: 100,
+      descripcion: '',
+      fecha: '2026-12-12',
+      prestamo_id: '',
+      creado_en: '',
+    },
+    {
+      id: 'm4',
+      usuario_id: 'u1',
+      tipo: 'egreso',
+      categoria: 'Alimentación',
+      monto: 100,
+      descripcion: '',
+      fecha: '2026-12-27',
+      prestamo_id: '',
+      creado_en: '',
+    },
+  ];
+
+  const report = computeExpenseConsumption(movimientos, 1000);
+  assert.equal(report.totalGastos, 500);
+  assert.equal(report.porcentajeSobreIngresos, 50);
+  assert.equal(report.cantidadGastos, 3);
+  assert.deepEqual(report.categorias, [
+    { categoria: 'Vivienda', total: 300, porcentaje: 60, cantidad: 1 },
+    { categoria: 'Alimentación', total: 200, porcentaje: 40, cantidad: 2 },
+  ]);
+
+  const curve = computeCumulativeExpenseCurve(movimientos);
+  assert.deepEqual(curve, [
+    { label: '1-5', gastoTramo: 300, acumulado: 300 },
+    { label: '6-10', gastoTramo: 0, acumulado: 300 },
+    { label: '11-15', gastoTramo: 100, acumulado: 400 },
+    { label: '16-20', gastoTramo: 0, acumulado: 400 },
+    { label: '21-25', gastoTramo: 0, acumulado: 400 },
+    { label: '26-31', gastoTramo: 100, acumulado: 500 },
+  ]);
 });
