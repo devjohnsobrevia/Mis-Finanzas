@@ -111,11 +111,6 @@ export function DashboardScreen() {
     );
   }, [prestamos]);
 
-  const budgetPercent = useMemo(() => {
-    if (monthlyBudget <= 0) return 0;
-    return Math.min(100, Math.round((monthSummary.totalEgresos / monthlyBudget) * 100));
-  }, [monthlyBudget, monthSummary.totalEgresos]);
-
   const changeMonth = (delta: number) => {
     const next = new Date(selectedYear, selectedMonth + delta, 1);
     setSelectedYear(next.getFullYear());
@@ -312,40 +307,8 @@ export function DashboardScreen() {
             totalIngresos={monthSummary.totalIngresos}
             monthlyBudget={monthlyBudget}
             moneda={moneda}
+            onEditBudget={openBudgetModal}
           />
-
-          {/* Monthly Budget Card */}
-          <Pressable style={styles.card} onPress={openBudgetModal}>
-            <View style={styles.cardHeaderRow}>
-              <Text style={styles.cardTitle}>Presupuesto mensual</Text>
-              <Text style={styles.budgetRatio}>
-                {monthlyBudget > 0
-                  ? `${formatCurrency(monthSummary.totalEgresos, moneda)} / ${formatCurrency(monthlyBudget, moneda)}`
-                  : 'Definir meta'}
-              </Text>
-            </View>
-            <View style={styles.progressTrack}>
-              <View
-                style={[
-                  styles.progressFill,
-                  {
-                    width: `${budgetPercent}%`,
-                    backgroundColor:
-                      monthlyBudget > 0 && monthSummary.totalEgresos > monthlyBudget
-                        ? COLORS.expense
-                        : COLORS.primaryContainer,
-                  },
-                ]}
-              />
-            </View>
-            <Text style={styles.cardFoot}>
-              {monthlyBudget <= 0
-                ? 'Toca aquí para fijar un tope de gastos mensuales.'
-                : monthSummary.totalEgresos <= monthlyBudget
-                ? `Te quedan ${formatCurrency(monthlyBudget - monthSummary.totalEgresos, moneda)} dentro de tu meta.`
-                : `Superaste tu meta por ${formatCurrency(monthSummary.totalEgresos - monthlyBudget, moneda)}.`}
-            </Text>
-          </Pressable>
 
           {/* Compact Loans Summary Card */}
           <Pressable style={styles.card} onPress={() => navigation.navigate('Préstamos')}>

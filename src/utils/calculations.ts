@@ -266,6 +266,62 @@ export function computeCumulativeExpenseCurve(
   });
 }
 
+export interface DonutSegment {
+  key: string;
+  color: string;
+  percentage: number;
+  dashLength: number;
+  dashOffset: number;
+  circumference: number;
+}
+
+export function computeDonutSegments(
+  items: { key: string; value: number; color: string }[],
+  radius: number,
+  gapPx = 3.5
+): DonutSegment[] {
+  const circumference = 2 * Math.PI * radius;
+  const valid = items.filter((item) => Number(item.value) > 0);
+  const total = valid.reduce((acc, item) => acc + Number(item.value), 0);
+
+  if (valid.length === 0 || total <= 0 || radius <= 0) {
+    return [];
+  }
+
+  if (valid.length === 1) {
+    return [
+      {
+        key: valid[0].key,
+        color: valid[0].color,
+        percentage: 100,
+        dashLength: circumference,
+        dashOffset: 0,
+        circumference,
+      },
+    ];
+  }
+
+  const totalGap = Math.min(circumference * 0.35, gapPx * valid.length);
+  const actualGap = totalGap / valid.length;
+  const usable = Math.max(1, circumference - totalGap);
+
+  let offset = 0;
+  return valid.map((item) => {
+    const ratio = Number(item.value) / total;
+    const dashLength = Math.max(2, ratio * usable);
+    const segment: DonutSegment = {
+      key: item.key,
+      color: item.color,
+      percentage: round2(ratio * 100),
+      dashLength,
+      dashOffset: offset,
+      circumference,
+    };
+    offset += dashLength + actualGap;
+    return segment;
+  });
+}
+
 export function applyLoanPaymentCalculation(
   loan: Loan,
   monto: number

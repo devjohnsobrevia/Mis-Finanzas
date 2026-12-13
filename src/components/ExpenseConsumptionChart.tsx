@@ -1,33 +1,39 @@
 import { Ionicons } from '@expo/vector-icons';
 import React, { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import Svg, { Circle, G } from 'react-native-svg';
 import { COLORS } from '../theme/colors';
 import { Movement } from '../types/finance';
 import {
-  computeCumulativeExpenseCurve,
+  computeDonutSegments,
   computeExpenseConsumption,
   formatCurrency,
 } from '../utils/calculations';
 
 const CATEGORY_PALETTE = [
-  '#F87171',
-  '#FFBC68',
   '#7BD0FF',
-  '#C084FC',
   '#00E599',
+  '#FFBC68',
+  '#F87171',
+  '#C084FC',
   '#FB7185',
   '#38BDF8',
   '#FACC15',
   '#94A3B8',
 ];
 
-type ChartMode = 'categoria' | 'ritmo';
+const DONUT_SIZE = 128;
+const DONUT_STROKE = 22;
+const DONUT_RADIUS = (DONUT_SIZE - DONUT_STROKE) / 2;
+
+type ChartViewMode = 'donut' | 'bars';
 
 interface ExpenseConsumptionChartProps {
   movimientos: Movement[];
   totalIngresos: number;
   monthlyBudget: number;
   moneda: string;
+  onEditBudget?: () => void;
 }
 
 export function ExpenseConsumptionChart({
@@ -35,8 +41,9 @@ export function ExpenseConsumptionChart({
   totalIngresos,
   monthlyBudget,
   moneda,
+  onEditBudget,
 }: ExpenseConsumptionChartProps) {
-  const [mode, setMode] = useState<ChartMode>('categoria');
+  const [viewMode, setViewMode] = useState<ChartViewMode>('donut');
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
 
   const report = useMemo(
@@ -44,102 +51,161 @@ export function ExpenseConsumptionChart({
     [movimientos, totalIngresos]
   );
 
-  const curve = useMemo(
-    () => computeCumulativeExpenseCurve(movimientos),
-    [movimientos]
-  );
+  const hasBudget = monthlyBudget > 0;
+  const limitBase = hasBudget ? monthlyBudget : totalIngresos;
+  const restante = limitBase - report.totalGastos;
+  const consumedPct =
+    limitBase > 0 ? Math.min(100, Math.round((report.totalGastos / limitBase) * 100)) : 0;
 
-  const curveScaleMax = useMemo(() => {
-    const lastAccum = curve.length > 0 ? curve[curve.length - 1].acumulado : 0;
-    return Math.max(lastAccum, monthlyBudget, 1);
-  }, [curve, monthlyBudget]);
+  const progressColor =
+    consumedPct >= 100
+      ? COLORS.expense
+      : consumedPct >= 80
+      ? COLORS.loan
+      : COLORS.primaryContainer;
 
-  const peakBucket = useMemo(() => {
-    let peak = curve[0] || { label: '1-5', gastoTramo: 0, acumulado: 0 };
-    for (const point of curve) {
-      if (point.gastoTramo > peak.gastoTramo) {
-        peak = point;
-      }
-    }
-    return peak;
-  }, [curve]);
+  const donutSegments = useMemo(() => {
+    const items = report.categorias.map((cat, idx) => ({
+      key: cat.categoria,
+      value: cat.total,
+      color: CATEGORY_PALETTE[idx % CATEGORY_PALETTE.length],
+    }));
+    return computeDonutSegments(items, DONUT_RADIUS, 3.5);
+  }, [report.categorias]);
 
-  const budgetLineBottom =
-    monthlyBudget > 0
-      ? Math.min(82, Math.max(8, Math.round((monthlyBudget / curveScaleMax) * 82)))
-      : 0;
+  const remainingDisplay =
+    limitBase > 0
+      ? formatCurrency(restante, moneda)
+      : formatCurrency(report.totalGastos, moneda);
+
+  const consumedRatioLabel =
+    limitBase > 0
+      ? `${formatCurrency(report.totalGastos, moneda)} / ${formatCurrency(limitBase, moneda)}`
+      : formatCurrency(report.totalGastos, moneda);
 
   return (
     <View style={styles.card}>
-      <View style={styles.headerRow}>
-        <View>
-          <Text style={styles.title}>Consumo de gastos</Text>
-          <Text style={styles.subtitle}>
-            {report.cantidadGastos > 0
-              ? `${report.cantidadGastos} ${report.cantidadGastos === 1 ? 'egreso' : 'egresos'} · ${formatCurrency(report.totalGastos, moneda)}`
-              : 'Sin egresos en el mes'}
+      {/* Cabecera estilo referencia */}
+      <View style={styles.topRow}>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.overline}>
+            {hasBudget
+              ? 'PRESUPUESTO RESTANTE'
+              : limitBase > 0
+              ? 'DISPONIBLE DEL MES'
+              : 'CONSUMO DE GASTOS'}
+          </Text>
+          <Text
+            style={[
+              styles.heroAmount,
+              {
+                color:
+                  limitBase > 0 && restante < 0
+                    ? COLORS.expense
+                    : COLORS.primaryContainer,
+              },
+            ]}
+          >
+            {remainingDisplay}
           </Text>
         </View>
-        <View style={styles.badge}>
-          <Text style={styles.badgeText}>
-            {report.porcentajeSobreIngresos !== null
-              ? `${report.porcentajeSobreIngresos}% de ingresos`
-              : formatCurrency(report.totalGastos, moneda)}
-          </Text>
+
+        <View style={styles.consumedBox}>
+          <Text style={styles.consumedLabel}>Consumido</Text>
+          <Text style={styles.consumedValue}>{consumedRatioLabel}</Text>
         </View>
       </View>
 
-      <View style={styles.modeTabs}>
+      {/* Barra principal de progreso */}
+      <View style={styles.mainProgressTrack}>
+        <View
+          style={[
+            styles.mainProgressFill,
+            {
+              width: `${consumedPct}%`,
+              backgroundColor: progressColor,
+            },
+          ]}
+        />
+      </View>
+
+      {/* Fila intermedia: Meta/Ingresos + Botón toggle destacado */}
+      <View style={styles.metaToggleRow}>
         <Pressable
-          onPress={() => setMode('categoria')}
-          style={[styles.modeTab, mode === 'categoria' && styles.modeTabActive]}
+          onPress={onEditBudget}
+          disabled={!onEditBudget}
+          style={styles.metaInfoBtn}
         >
-          <Text style={[styles.modeTabText, mode === 'categoria' && styles.modeTabTextActive]}>
-            Por categoría
+          <Text style={styles.metaInfoText}>
+            {hasBudget
+              ? `Meta ${formatCurrency(monthlyBudget, moneda)} · `
+              : `Ingresos ${formatCurrency(totalIngresos, moneda)} · `}
+            <Text style={styles.metaInfoAccent}>
+              {hasBudget ? 'Editar meta' : 'Fijar meta'}
+            </Text>
           </Text>
         </Pressable>
+
         <Pressable
-          onPress={() => setMode('ritmo')}
-          style={[styles.modeTab, mode === 'ritmo' && styles.modeTabActive]}
+          style={styles.togglePill}
+          onPress={() => setViewMode((prev) => (prev === 'donut' ? 'bars' : 'donut'))}
         >
-          <Text style={[styles.modeTabText, mode === 'ritmo' && styles.modeTabTextActive]}>
-            Ritmo mensual
+          <Ionicons
+            name={viewMode === 'donut' ? 'bar-chart' : 'pie-chart-outline'}
+            size={15}
+            color={COLORS.secondary}
+          />
+          <Text style={styles.togglePillText}>
+            {viewMode === 'donut' ? 'Ver barras' : 'Gráfico %'}
           </Text>
         </Pressable>
       </View>
 
+      {/* Cuerpo del gráfico */}
       {report.totalGastos <= 0 ? (
         <View style={styles.emptyBox}>
-          <Ionicons name="pie-chart-outline" size={24} color={COLORS.textMuted} />
+          <Ionicons name="pie-chart-outline" size={22} color={COLORS.textMuted} />
           <Text style={styles.emptyText}>
-            Registra egresos en este mes para ver en qué categorías se consume tu dinero y cómo evoluciona tu gasto acumulado.
+            Registra egresos en este mes para ver la distribución porcentual y el consumo por categoría.
           </Text>
         </View>
-      ) : mode === 'categoria' ? (
-        <View style={styles.categoryBody}>
-          {/* Stacked consumption bar */}
-          <View style={styles.stackedTrack}>
-            {report.categorias.map((item, idx) => {
-              const color = CATEGORY_PALETTE[idx % CATEGORY_PALETTE.length];
-              const isDimmed =
-                selectedCategory !== null && selectedCategory !== item.categoria;
-              return (
-                <View
-                  key={item.categoria}
-                  style={[
-                    styles.stackedSegment,
-                    {
-                      flexGrow: Math.max(item.porcentaje, 2),
-                      backgroundColor: color,
-                      opacity: isDimmed ? 0.35 : 1,
-                    },
-                  ]}
+      ) : viewMode === 'donut' ? (
+        <View style={styles.donutLayout}>
+          <View style={styles.donutWrapper}>
+            <Svg width={DONUT_SIZE} height={DONUT_SIZE} viewBox={`0 0 ${DONUT_SIZE} ${DONUT_SIZE}`}>
+              <G transform={`rotate(-90 ${DONUT_SIZE / 2} ${DONUT_SIZE / 2})`}>
+                <Circle
+                  cx={DONUT_SIZE / 2}
+                  cy={DONUT_SIZE / 2}
+                  r={DONUT_RADIUS}
+                  stroke={COLORS.surfaceHigh}
+                  strokeWidth={DONUT_STROKE}
+                  fill="none"
                 />
-              );
-            })}
+                {donutSegments.map((seg) => {
+                  const isDimmed =
+                    selectedCategory !== null && selectedCategory !== seg.key;
+                  return (
+                    <Circle
+                      key={seg.key}
+                      cx={DONUT_SIZE / 2}
+                      cy={DONUT_SIZE / 2}
+                      r={DONUT_RADIUS}
+                      stroke={seg.color}
+                      strokeOpacity={isDimmed ? 0.3 : 1}
+                      strokeWidth={DONUT_STROKE}
+                      strokeDasharray={`${seg.dashLength} ${Math.max(0, seg.circumference - seg.dashLength)}`}
+                      strokeDashoffset={-seg.dashOffset}
+                      strokeLinecap="butt"
+                      fill="none"
+                    />
+                  );
+                })}
+              </G>
+            </Svg>
           </View>
 
-          <View style={styles.categoryList}>
+          <View style={styles.legendList}>
             {report.categorias.map((item, idx) => {
               const color = CATEGORY_PALETTE[idx % CATEGORY_PALETTE.length];
               const isSelected = selectedCategory === item.categoria;
@@ -147,116 +213,67 @@ export function ExpenseConsumptionChart({
                 <Pressable
                   key={item.categoria}
                   style={[
-                    styles.categoryRow,
-                    isSelected && styles.categoryRowSelected,
+                    styles.legendRow,
+                    isSelected && styles.legendRowSelected,
                   ]}
                   onPress={() =>
                     setSelectedCategory(isSelected ? null : item.categoria)
                   }
                 >
-                  <View style={styles.catTopRow}>
-                    <View style={styles.catNameGroup}>
-                      <View style={[styles.catDot, { backgroundColor: color }]} />
-                      <Text style={styles.catName} numberOfLines={1}>
-                        {item.categoria}
-                      </Text>
-                      <Text style={styles.catCount}>
-                        ({item.cantidad})
-                      </Text>
-                    </View>
-                    <View style={styles.catAmountGroup}>
-                      <Text style={styles.catAmount}>
-                        {formatCurrency(item.total, moneda)}
-                      </Text>
-                      <Text style={[styles.catPercent, { color }]}>
-                        {item.porcentaje}%
-                      </Text>
-                    </View>
+                  <View style={styles.legendLeft}>
+                    <View style={[styles.legendDot, { backgroundColor: color }]} />
+                    <Text style={styles.legendName} numberOfLines={1}>
+                      {item.categoria}
+                    </Text>
                   </View>
-                  <View style={styles.catTrack}>
-                    <View
-                      style={[
-                        styles.catFill,
-                        {
-                          width: `${Math.min(100, Math.max(4, item.porcentaje))}%`,
-                          backgroundColor: color,
-                        },
-                      ]}
-                    />
-                  </View>
+                  <Text style={styles.legendValue}>
+                    {Math.round(item.porcentaje)}%{' '}
+                    <Text style={styles.legendAmountMuted}>
+                      ({formatCurrency(item.total, moneda)})
+                    </Text>
+                  </Text>
                 </Pressable>
               );
             })}
           </View>
         </View>
       ) : (
-        <View style={styles.curveBody}>
-          <View style={styles.curveArea}>
-            {monthlyBudget > 0 ? (
-              <View style={[styles.budgetRefLine, { bottom: 22 + budgetLineBottom }]}>
-                <Text style={styles.budgetRefLabel}>
-                  Meta {formatCurrency(monthlyBudget, moneda)}
+        <View style={styles.barsGrid}>
+          {report.categorias.map((item, idx) => {
+            const color = CATEGORY_PALETTE[idx % CATEGORY_PALETTE.length];
+            const isSelected = selectedCategory === item.categoria;
+            return (
+              <Pressable
+                key={item.categoria}
+                style={[styles.barCard, isSelected && styles.barCardSelected]}
+                onPress={() =>
+                  setSelectedCategory(isSelected ? null : item.categoria)
+                }
+              >
+                <Text style={styles.barCardTitle} numberOfLines={1}>
+                  {item.categoria}
                 </Text>
-              </View>
-            ) : null}
-
-            <View style={styles.curveColumns}>
-              {curve.map((point) => {
-                const accumHeight =
-                  point.acumulado > 0
-                    ? Math.max(8, Math.round((point.acumulado / curveScaleMax) * 82))
-                    : 4;
-                const stepHeight =
-                  point.gastoTramo > 0
-                    ? Math.max(6, Math.round((point.gastoTramo / curveScaleMax) * 82))
-                    : 0;
-                const overBudget =
-                  monthlyBudget > 0 && point.acumulado > monthlyBudget;
-
-                return (
-                  <View key={point.label} style={styles.curveCol}>
-                    <View style={styles.curveBarsWrap}>
-                      <View
-                        style={[
-                          styles.curveAccumBar,
-                          {
-                            height: accumHeight,
-                            backgroundColor: overBudget
-                              ? COLORS.error
-                              : COLORS.expense,
-                          },
-                        ]}
-                      />
-                      {stepHeight > 0 ? (
-                        <View
-                          style={[
-                            styles.curveStepBar,
-                            { height: stepHeight },
-                          ]}
-                        />
-                      ) : null}
-                    </View>
-                    <Text style={styles.curveLabel}>D{point.label}</Text>
-                  </View>
-                );
-              })}
-            </View>
-          </View>
-
-          <View style={styles.curveLegendRow}>
-            <View style={styles.legendItem}>
-              <View style={[styles.legendDot, { backgroundColor: COLORS.expense }]} />
-              <Text style={styles.legendText}>Acumulado</Text>
-            </View>
-            <View style={styles.legendItem}>
-              <View style={[styles.legendDot, { backgroundColor: COLORS.loan }]} />
-              <Text style={styles.legendText}>Gasto del tramo</Text>
-            </View>
-          </View>
-
-          <Text style={styles.curveInsight}>
-            Mayor consumo en días {peakBucket.label}: {formatCurrency(peakBucket.gastoTramo, moneda)}
-          </Text>
+                <Text style={styles.barCardAmount}>
+                  {formatCurrency(item.total, moneda)}
+                </Text>
+                <View style={styles.barCardTrack}>
+                  <View
+                    style={[
+                      styles.barCardFill,
+                      {
+                        width: `${Math.min(100, Math.max(6, item.porcentaje))}%`,
+                        backgroundColor: color,
+                      },
+                    ]}
+                  />
+                </View>
+                <Text style={styles.barCardMeta}>
+                  {Math.round(item.porcentaje)}% · {item.cantidad}{' '}
+                  {item.cantidad === 1 ? 'cargo' : 'cargos'}
+                </Text>
+              </Pressable>
+            );
+          })}
         </View>
       )}
     </View>
@@ -272,58 +289,82 @@ const styles = StyleSheet.create({
     padding: 16,
     gap: 12,
   },
-  headerRow: {
+  topRow: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
     justifyContent: 'space-between',
-    gap: 8,
+    alignItems: 'flex-start',
+    gap: 10,
   },
-  title: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: COLORS.text,
-  },
-  subtitle: {
+  overline: {
     fontSize: 11,
+    fontWeight: '700',
+    letterSpacing: 0.7,
     color: COLORS.textSecondary,
+  },
+  heroAmount: {
+    fontSize: 24,
+    lineHeight: 30,
+    fontWeight: '800',
     marginTop: 2,
     fontVariant: ['tabular-nums'],
   },
-  badge: {
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 999,
-    backgroundColor: COLORS.surfaceHigh,
+  consumedBox: {
+    alignItems: 'flex-end',
   },
-  badgeText: {
+  consumedLabel: {
     fontSize: 11,
-    fontWeight: '700',
-    color: COLORS.expense,
-    fontVariant: ['tabular-nums'],
-  },
-  modeTabs: {
-    flexDirection: 'row',
-    padding: 4,
-    borderRadius: 999,
-    backgroundColor: COLORS.surfaceContainer,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-  },
-  modeTab: {
-    flex: 1,
-    paddingVertical: 7,
-    borderRadius: 999,
-    alignItems: 'center',
-  },
-  modeTabActive: {
-    backgroundColor: COLORS.surfaceHigh,
-  },
-  modeTabText: {
-    fontSize: 12,
     fontWeight: '600',
     color: COLORS.textSecondary,
   },
-  modeTabTextActive: {
+  consumedValue: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: COLORS.text,
+    marginTop: 2,
+    fontVariant: ['tabular-nums'],
+  },
+  mainProgressTrack: {
+    height: 8,
+    borderRadius: 999,
+    backgroundColor: COLORS.surfaceHigh,
+    overflow: 'hidden',
+  },
+  mainProgressFill: {
+    height: '100%',
+    borderRadius: 999,
+  },
+  metaToggleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  metaInfoBtn: {
+    flex: 1,
+  },
+  metaInfoText: {
+    fontSize: 12,
+    color: COLORS.textSecondary,
+    fontVariant: ['tabular-nums'],
+  },
+  metaInfoAccent: {
+    color: COLORS.secondary,
+    fontWeight: '700',
+  },
+  togglePill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 14,
+    paddingVertical: 7,
+    borderRadius: 999,
+    borderWidth: 1.5,
+    borderColor: COLORS.text,
+    backgroundColor: COLORS.surfaceContainer,
+  },
+  togglePillText: {
+    fontSize: 12,
+    fontWeight: '700',
     color: COLORS.text,
   },
   emptyBox: {
@@ -340,166 +381,109 @@ const styles = StyleSheet.create({
     color: COLORS.textSecondary,
     lineHeight: 17,
   },
-  categoryBody: {
-    gap: 12,
-  },
-  stackedTrack: {
+  donutLayout: {
     flexDirection: 'row',
-    height: 14,
-    borderRadius: 999,
-    overflow: 'hidden',
-    backgroundColor: COLORS.surfaceHigh,
-    gap: 2,
+    alignItems: 'center',
+    gap: 14,
+    paddingTop: 4,
   },
-  stackedSegment: {
-    height: '100%',
+  donutWrapper: {
+    width: DONUT_SIZE,
+    height: DONUT_SIZE,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  categoryList: {
-    gap: 8,
+  legendList: {
+    flex: 1,
+    gap: 7,
   },
-  categoryRow: {
-    gap: 5,
-    padding: 8,
-    borderRadius: 10,
-    backgroundColor: COLORS.surfaceContainer,
-  },
-  categoryRowSelected: {
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    backgroundColor: COLORS.surfaceHigh,
-  },
-  catTopRow: {
+  legendRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 8,
+    backgroundColor: COLORS.surfaceContainer,
+    borderRadius: 10,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
   },
-  catNameGroup: {
+  legendRowSelected: {
+    borderWidth: 1,
+    borderColor: COLORS.secondary,
+    backgroundColor: COLORS.surfaceHigh,
+  },
+  legendLeft: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 7,
     flex: 1,
   },
-  catDot: {
+  legendDot: {
     width: 8,
     height: 8,
     borderRadius: 4,
   },
-  catName: {
-    fontSize: 13,
+  legendName: {
+    fontSize: 12,
     fontWeight: '600',
     color: COLORS.text,
     flexShrink: 1,
   },
-  catCount: {
-    fontSize: 11,
-    color: COLORS.textMuted,
-  },
-  catAmountGroup: {
-    flexDirection: 'row',
-    alignItems: 'baseline',
-    gap: 6,
-  },
-  catAmount: {
-    fontSize: 13,
+  legendValue: {
+    fontSize: 12,
     fontWeight: '700',
     color: COLORS.text,
     fontVariant: ['tabular-nums'],
   },
-  catPercent: {
+  legendAmountMuted: {
     fontSize: 11,
-    fontWeight: '700',
-    minWidth: 36,
-    textAlign: 'right',
-    fontVariant: ['tabular-nums'],
+    fontWeight: '500',
+    color: COLORS.textSecondary,
   },
-  catTrack: {
-    height: 5,
-    borderRadius: 999,
-    backgroundColor: COLORS.surfaceHigh,
-    overflow: 'hidden',
-  },
-  catFill: {
-    height: '100%',
-    borderRadius: 999,
-  },
-  curveBody: {
-    gap: 10,
-  },
-  curveArea: {
-    position: 'relative',
-    paddingTop: 18,
-  },
-  budgetRefLine: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    borderTopWidth: 1,
-    borderStyle: 'dashed',
-    borderColor: COLORS.primary,
-    zIndex: 2,
-    alignItems: 'flex-end',
-  },
-  budgetRefLabel: {
-    fontSize: 10,
-    fontWeight: '700',
-    color: COLORS.primary,
-    backgroundColor: COLORS.surface,
-    paddingHorizontal: 4,
-    marginTop: -14,
-  },
-  curveColumns: {
+  barsGrid: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-end',
-    height: 104,
+    flexWrap: 'wrap',
+    gap: 8,
+    paddingTop: 2,
   },
-  curveCol: {
-    flex: 1,
-    alignItems: 'center',
+  barCard: {
+    width: '48.5%',
+    backgroundColor: COLORS.surfaceContainer,
+    borderRadius: 14,
+    padding: 12,
     gap: 6,
+    borderWidth: 1,
+    borderColor: COLORS.border,
   },
-  curveBarsWrap: {
-    flexDirection: 'row',
-    alignItems: 'flex-end',
-    gap: 3,
-    height: 82,
+  barCardSelected: {
+    borderColor: COLORS.secondary,
+    backgroundColor: COLORS.surfaceHigh,
   },
-  curveAccumBar: {
-    width: 14,
-    borderRadius: 4,
-  },
-  curveStepBar: {
-    width: 8,
-    borderRadius: 4,
-    backgroundColor: COLORS.loan,
-  },
-  curveLabel: {
-    fontSize: 10,
+  barCardTitle: {
+    fontSize: 12,
     fontWeight: '600',
     color: COLORS.textSecondary,
   },
-  curveLegendRow: {
-    flexDirection: 'row',
-    gap: 14,
+  barCardAmount: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: COLORS.text,
+    fontVariant: ['tabular-nums'],
   },
-  legendItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
+  barCardTrack: {
+    height: 6,
+    borderRadius: 999,
+    backgroundColor: COLORS.surfaceHigh,
+    overflow: 'hidden',
+    marginTop: 2,
   },
-  legendDot: {
-    width: 7,
-    height: 7,
-    borderRadius: 4,
+  barCardFill: {
+    height: '100%',
+    borderRadius: 999,
   },
-  legendText: {
+  barCardMeta: {
     fontSize: 11,
-    color: COLORS.textSecondary,
-  },
-  curveInsight: {
-    fontSize: 12,
-    color: COLORS.textSecondary,
+    color: COLORS.textMuted,
     fontVariant: ['tabular-nums'],
   },
 });

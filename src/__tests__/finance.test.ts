@@ -5,6 +5,7 @@ import {
   computeCategoryBreakdown,
   computeCumulativeExpenseCurve,
   computeDashboardSummary,
+  computeDonutSegments,
   computeExpenseConsumption,
   computeSavingsRate,
   computeWeeklyFlow,
@@ -326,4 +327,29 @@ test('expense consumption and cumulative curve compute category shares and 6-buc
     { label: '21-25', gastoTramo: 0, acumulado: 400 },
     { label: '26-31', gastoTramo: 100, acumulado: 500 },
   ]);
+});
+
+test('computeDonutSegments handles empty, single, and multi-category rings', () => {
+  assert.deepEqual(computeDonutSegments([], 50), []);
+
+  const single = computeDonutSegments([{ key: 'Vivienda', value: 450, color: '#7BD0FF' }], 50);
+  assert.equal(single.length, 1);
+  assert.equal(single[0].percentage, 100);
+  assert.ok(Math.abs(single[0].dashLength - 2 * Math.PI * 50) < 1e-6);
+
+  const multi = computeDonutSegments(
+    [
+      { key: 'Vivienda', value: 50, color: '#7BD0FF' },
+      { key: 'Alimentación', value: 30, color: '#00E599' },
+      { key: 'Servicios', value: 20, color: '#FFBC68' },
+    ],
+    50,
+    4
+  );
+  assert.equal(multi.length, 3);
+  assert.equal(multi[0].percentage, 50);
+  assert.equal(multi[1].percentage, 30);
+  assert.equal(multi[2].percentage, 20);
+  const sumDash = multi.reduce((acc, s) => acc + s.dashLength, 0);
+  assert.ok(Math.abs(sumDash + 12 - 2 * Math.PI * 50) < 1e-6);
 });
